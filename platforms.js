@@ -42,6 +42,7 @@ export class PlatformManager {
         this.maxGap = 150;
         this.nextPlatformY = canvasHeight - 50;
         this.ground = null;
+        this.initialGroundY = 0;
     }
 
     generateInitialPlatforms() {
@@ -56,6 +57,7 @@ export class PlatformManager {
 
         // Starting ground
         const groundY = this.canvasHeight - 40;
+        this.initialGroundY = groundY;
         const groundWidth = this.canvasWidth;
         this.ground = new Platform(0, groundY, groundWidth, this.platformImg, this.world, this.options);
 

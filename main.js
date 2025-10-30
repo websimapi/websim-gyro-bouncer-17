@@ -27,6 +27,7 @@ const restitution = 3.0; // Bounciness
 
 let player, platformManager, replay;
 let cameraY = 0;
+let cameraZoom = 1.5; // Start zoomed in
 let score = 0;
 let gameState = 'start';
 let lastTime = 0;
@@ -309,7 +310,7 @@ async function init() {
         bounceSoundBuffer = await loadSound('boing.mp3');
     }
     
-    cameraY = player.body.position.y - (canvas.height - 150); // Start camera lower
+    cameraY = player.body.position.y - (canvas.height - 100); // Start camera even lower
     score = 0;
     scoreEl.textContent = 0;
     
@@ -354,13 +355,27 @@ function update(deltaTime) {
     Matter.Engine.update(engine, deltaTime * 1000); // Matter.js expects milliseconds
 
     // Camera follows player
-    if (player.body.position.y < cameraY + canvas.height / 2.5) {
-        cameraY = player.body.position.y - canvas.height / 2.5;
+    const targetCameraY = player.body.position.y - canvas.height / (2 * cameraZoom);
+    const cameraFollowThreshold = canvas.height / 3; // How high player can go before camera moves
+
+    if (player.body.position.y < cameraY + cameraFollowThreshold / cameraZoom) {
+        cameraY = player.body.position.y - cameraFollowThreshold / cameraZoom;
     }
     
     // Update score
-    score = Math.max(score, Math.floor(-cameraY / 10));
-    scoreEl.textContent = score;
+    const newScore = Math.max(0, Math.floor((platformManager.initialGroundY - player.body.position.y) / 10));
+    if (newScore > score) {
+        score = newScore;
+        scoreEl.textContent = score;
+    }
+
+    // Update zoom based on score
+    const minZoom = 0.8;
+    const maxZoom = 1.5;
+    const scoreForMinZoom = 1000;
+    const zoomFactor = Math.max(0, 1 - score / scoreForMinZoom);
+    cameraZoom = minZoom + (maxZoom - minZoom) * zoomFactor;
+
 
     platformManager.update(cameraY, player.body.position.y);
     
@@ -374,7 +389,11 @@ function update(deltaTime) {
 function draw() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.save();
-    ctx.translate(0, -cameraY);
+    
+    // Center the view and apply zoom
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.scale(cameraZoom, cameraZoom);
+    ctx.translate(-canvas.width / 2, -(cameraY + canvas.height / (2 * cameraZoom)));
 
     platformManager.draw(ctx);
     player.draw(ctx);
@@ -389,11 +408,16 @@ function drawReplay(deltaTime) {
     replayCtx.clearRect(0, 0, replayCanvas.width, replayCanvas.height);
     
     // Scale replay content to fit the replay canvas, maintaining aspect ratio
-    const scale = replayCanvas.width / canvas.width;
+    const fitScale = replayCanvas.width / canvas.width;
     replayCtx.save();
-    replayCtx.scale(scale, scale);
+    replayCtx.scale(fitScale, fitScale);
+    
+    // Apply recorded zoom and camera position
+    const zoom = frame.cameraZoom || 1.0;
+    replayCtx.translate(canvas.width / 2, canvas.height / 2);
+    replayCtx.scale(zoom, zoom);
+    replayCtx.translate(-canvas.width / 2, -(frame.cameraY + canvas.height / (2 * zoom)));
 
-    replayCtx.translate(0, -frame.cameraY);
 
     // Draw platforms
     for (const p of frame.platforms) {
@@ -441,7 +465,7 @@ function gameLoop(timestamp) {
         // Clamp deltaTime to avoid large jumps if tab is inactive for a while
         update(clampedDeltaTime);
         draw();
-        replay.recordFrame(player, platformManager.platforms, cameraY, clampedDeltaTime);
+        replay.recordFrame(player, platformManager.platforms, cameraY, cameraZoom, clampedDeltaTime);
     } else if (gameState === 'gameOver' && replay.isPlaying) {
         drawReplay(clampedDeltaTime);
     }

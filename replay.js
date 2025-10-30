@@ -8,7 +8,7 @@ export class Replay {
         this.playbackTime = 0;
     }
 
-    recordFrame(player, platforms, cameraY, deltaTime) {
+    recordFrame(player, platforms, cameraY, cameraZoom, deltaTime) {
         if (this.isPlaying) return;
 
         const frameData = {
@@ -28,6 +28,7 @@ export class Replay {
                 height: p.height
             })),
             cameraY: cameraY,
+            cameraZoom: cameraZoom,
             dt: deltaTime
         };
 
