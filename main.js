@@ -27,7 +27,7 @@ const restitution = 3.0; // Bounciness
 
 let player, platformManager, replay;
 let cameraY = 0;
-let cameraZoom = 1.5; // Start zoomed in
+let cameraZoom = 1.2; // Start less zoomed in
 let score = 0;
 let gameState = 'start';
 let lastTime = 0;
@@ -310,7 +310,7 @@ async function init() {
         bounceSoundBuffer = await loadSound('boing.mp3');
     }
     
-    cameraY = player.body.position.y - (canvas.height - 100); // Start camera even lower
+    cameraY = player.body.position.y; // Camera starts centered on the player
     score = 0;
     scoreEl.textContent = 0;
     
@@ -354,13 +354,9 @@ function update(deltaTime) {
     // Update engine
     Matter.Engine.update(engine, deltaTime * 1000); // Matter.js expects milliseconds
 
-    // Camera follows player
-    const targetCameraY = player.body.position.y - canvas.height / (2 * cameraZoom);
-    const cameraFollowThreshold = canvas.height / 3; // How high player can go before camera moves
-
-    if (player.body.position.y < cameraY + cameraFollowThreshold / cameraZoom) {
-        cameraY = player.body.position.y - cameraFollowThreshold / cameraZoom;
-    }
+    // Camera smoothly follows player
+    const targetCameraY = player.body.position.y;
+    cameraY += (targetCameraY - cameraY) * 0.05; // Smooth interpolation
     
     // Update score
     const newScore = Math.max(0, Math.floor((platformManager.initialGroundY - player.body.position.y) / 10));
@@ -370,8 +366,8 @@ function update(deltaTime) {
     }
 
     // Update zoom based on score
-    const minZoom = 0.8;
-    const maxZoom = 1.5;
+    const minZoom = 0.7;
+    const maxZoom = 1.2;
     const scoreForMinZoom = 1000;
     const zoomFactor = Math.max(0, 1 - score / scoreForMinZoom);
     cameraZoom = minZoom + (maxZoom - minZoom) * zoomFactor;
@@ -390,10 +386,10 @@ function draw() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.save();
     
-    // Center the view and apply zoom
+    // Center the view on the camera's position and apply zoom
     ctx.translate(canvas.width / 2, canvas.height / 2);
     ctx.scale(cameraZoom, cameraZoom);
-    ctx.translate(-canvas.width / 2, -(cameraY + canvas.height / (2 * cameraZoom)));
+    ctx.translate(-canvas.width / 2, -cameraY);
 
     platformManager.draw(ctx);
     player.draw(ctx);
@@ -416,7 +412,7 @@ function drawReplay(deltaTime) {
     const zoom = frame.cameraZoom || 1.0;
     replayCtx.translate(canvas.width / 2, canvas.height / 2);
     replayCtx.scale(zoom, zoom);
-    replayCtx.translate(-canvas.width / 2, -(frame.cameraY + canvas.height / (2 * zoom)));
+    replayCtx.translate(-canvas.width / 2, -frame.cameraY);
 
 
     // Draw platforms
